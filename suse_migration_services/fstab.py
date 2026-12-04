@@ -30,8 +30,17 @@ class Fstab:
     **Managing fstab values**
     """
 
+    # fstab device tag to udev symlink directory mapping
+    device_tags = {
+        'UUID': '/dev/disk/by-uuid/',
+        'LABEL': '/dev/disk/by-label/',
+        'PARTUUID': '/dev/disk/by-partuuid/',
+        'PARTLABEL': '/dev/disk/by-partlabel/',
+    }
+
     def __init__(self):
         self.fstab = []
+        self.skipped = []
         self.fstab_entry_type = namedtuple(
             'fstab_entry_type', ['fstype', 'mountpoint', 'device', 'options', 'eligible_for_mount']
         )
@@ -46,6 +55,7 @@ class Fstab:
         :param string filename: path to a fstab file
         """
         self.fstab = []
+        self.skipped = []
         if os.path.exists(filename):
             with open(filename) as fstab:
                 for line in fstab.readlines():
@@ -71,14 +81,7 @@ class Fstab:
                             # not eligible for a mount operation when read
                             # from this fstab instance
                             eligible_for_mount = False
-                        if device.startswith('UUID'):
-                            device_path = ''.join(['/dev/disk/by-uuid/', device.split('=')[1]])
-                        elif device.startswith('LABEL'):
-                            device_path = ''.join(['/dev/disk/by-label/', device.split('=')[1]])
-                        elif device.startswith('PARTUUID'):
-                            device_path = ''.join(['/dev/disk/by-partuuid/', device.split('=')[1]])
-                        else:
-                            device_path = device
+                        device_path = Fstab._get_device_path(device)
 
                         if os.path.exists(device_path):
                             self.fstab.append(
@@ -92,7 +95,40 @@ class Fstab:
                             )
                         else:
                             log.warning('Device path {0} not found and skipped'.format(device_path))
+                            self.skipped.append(
+                                self.fstab_entry_type(
+                                    fstype=fstype,
+                                    mountpoint=mountpoint,
+                                    device=device_path,
+                                    options=options,
+                                    eligible_for_mount=eligible_for_mount,
+                                )
+                            )
                             continue
+
+    def get_skipped_devices(self):
+        """
+        Entries which were not imported because their device
+        path does not exist on the system reading the fstab
+
+        :return: list of fstab_entry_type elements
+
+        :rtype: list
+        """
+        return self.skipped
+
+    @staticmethod
+    def _get_device_path(device):
+        """
+        Translate fstab device spec into a device path
+
+        Handles TAG=value and TAG="value" notations as
+        described in fstab(5)
+        """
+        tag, separator, value = device.partition('=')
+        if separator and tag in Fstab.device_tags:
+            return ''.join([Fstab.device_tags[tag], value.strip('"\'')])
+        return device
 
     def add_entry(self, device, mountpoint, fstype=None, options=None, eligible_for_mount=True):
         self.fstab.append(

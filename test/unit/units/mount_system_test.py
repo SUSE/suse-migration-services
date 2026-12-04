@@ -38,6 +38,7 @@ class TestMountSystem:
     @patch('suse_migration_services.units.mount_system.Path.create')
     @patch('suse_migration_services.units.mount_system.MountSystem.is_mounted')
     @patch('suse_migration_services.units.mount_system.MountSystem.mount_system')
+    @patch('suse_migration_services.units.mount_system.MountSystem.check_system_devices')
     @patch('suse_migration_services.units.mount_system.MountSystem.read_system_fstab')
     @patch('suse_migration_services.units.mount_system.MountSystem.activate_lvm')
     @patch('suse_migration_services.command.Command.run')
@@ -48,6 +49,7 @@ class TestMountSystem:
         mock_Command_run,
         mock_activate_lvm,
         mock_read_system_fstab,
+        mock_check_system_devices,
         mock_mount_system,
         mock_is_mounted,
         mock_Path_create,
@@ -64,6 +66,7 @@ class TestMountSystem:
             ['mount', '-o', 'remount,rw', '/run/initramfs/isoscan']
         )
         mock_mount_system.assert_called_once_with(mock_read_system_fstab.return_value)
+        mock_check_system_devices.assert_called_once_with(mock_read_system_fstab.return_value)
         mock_update_migration_config_file.assert_called_once_with()
         mock_activate_lvm.assert_called_once_with()
 
@@ -183,6 +186,43 @@ class TestMountSystem:
             call(['mount', mock_get_target_root.return_value, 'some']),
             call(['umount', 'some'], raise_on_error=False),
         ]
+
+    def _skipped_fstab(self, entries):
+        fstab = Fstab()
+        fstab_mock = Mock()
+        fstab_mock.get_skipped_devices.return_value = [
+            fstab.fstab_entry_type(
+                fstype='xfs',
+                mountpoint=mountpoint,
+                device=device,
+                options=options,
+                eligible_for_mount=True,
+            )
+            for device, mountpoint, options in entries
+        ]
+        return fstab_mock
+
+    def test_check_system_devices_ok(self):
+        # nothing relevant skipped: /home, network fs, noauto
+        self.mount_os.check_system_devices(
+            self._skipped_fstab(
+                [
+                    ('/dev/vg/home', '/home', 'defaults'),
+                    ('nfs:/export', '/var/lib/data', 'defaults'),
+                    ('/dev/sdx1', '/var/backup', 'noauto,user'),
+                    ('/dev/vg/various', '/various', 'defaults'),
+                ]
+            )
+        )
+
+    @patch('suse_migration_services.logger.Logger.setup')
+    def test_check_system_devices_missing_var(self, mock_Logger_setup):
+        for mountpoint in ['/var', '/var/lib', '/usr', '/boot/efi', '/var/']:
+            with raises(DistMigrationSystemMountException) as issue:
+                self.mount_os.check_system_devices(
+                    self._skipped_fstab([('/dev/vg/var', mountpoint, 'defaults')])
+                )
+            assert '/dev/vg/var on {0}'.format(mountpoint) in str(issue.value)
 
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.command.Command.run')

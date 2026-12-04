@@ -78,6 +78,15 @@ class Defaults:
         return os.sep.join([Defaults.get_system_root_path(), 'etc/sle-migration-service.yml'])
 
     @staticmethod
+    def get_system_critical_mount_points():
+        """
+        Mount points of the system to migrate whose content is
+        changed by the migration. If any of these or a path below
+        is a separate filesystem it must be mounted for the migration
+        """
+        return ['/boot', '/etc', '/opt', '/srv', '/usr', '/var']
+
+    @staticmethod
     def get_system_mount_info_file():
         return '/etc/system-root.fstab'
 
