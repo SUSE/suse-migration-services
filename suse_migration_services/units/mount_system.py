@@ -76,7 +76,9 @@ class MountSystem:
 
         self.activate_lvm()
 
-        self.mount_system(self.read_system_fstab())
+        fstab = self.read_system_fstab()
+        self.check_system_devices(fstab)
+        self.mount_system(fstab)
 
         migration_config = MigrationConfig()
         migration_config.update_migration_config_file()
@@ -170,6 +172,39 @@ class MountSystem:
             raise DistMigrationSystemNotFoundException(
                 'Reading fstab failed with: {}'.format(issue)
             )
+
+    def check_system_devices(self, fstab):
+        """
+        Refuse to migrate if an OS relevant filesystem from the
+        system fstab could not be found in the migration live system.
+
+        Skipping such a filesystem would let the migration write
+        e.g. /var content into the (hidden) mount point directory
+        of the root filesystem. After reboot the real filesystem
+        is mounted on top of it and the upgraded system is broken.
+        Network filesystems and noauto entries are not considered.
+        """
+        missing = []
+        for entry in fstab.get_skipped_devices():
+            if not entry.device.startswith('/dev/'):
+                continue
+            if 'noauto' in entry.options.split(','):
+                continue
+            mountpoint = os.path.normpath(entry.mountpoint)
+            for system_path in Defaults.get_system_critical_mount_points():
+                if mountpoint == system_path or mountpoint.startswith(system_path + os.sep):
+                    missing.append('{0} on {1}'.format(entry.device, entry.mountpoint))
+                    break
+        if missing:
+            message = (
+                'System relevant filesystem(s) not found in the migration '
+                'live system: {0}. Make sure the device(s) are visible to '
+                'the live system and referenced in /etc/fstab by '
+                'UUID, LABEL, PARTUUID, PARTLABEL or a persistent '
+                'device path'.format(', '.join(missing))
+            )
+            self.log.error(message)
+            raise DistMigrationSystemMountException(message)
 
     def mount_system(self, fstab):
         self.log.info('Mount system in {0}'.format(self.root_path))

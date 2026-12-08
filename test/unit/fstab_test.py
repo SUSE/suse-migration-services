@@ -66,6 +66,30 @@ class TestFstab(object):
             ),
         ]
 
+    @patch('os.path.exists')
+    def test_get_skipped_devices(self, mock_os_path_exists):
+        mock_os_path_exists.side_effect = lambda path: '/dev/mynode' not in path
+        fstab = Fstab()
+        fstab.read('../data/fstab')
+        assert fstab.get_skipped_devices() == [
+            fstab.fstab_entry_type(
+                fstype='ext4',
+                mountpoint='/foo',
+                device='/dev/mynode',
+                options='defaults',
+                eligible_for_mount=True,
+            )
+        ]
+
+    def test_get_device_path(self):
+        assert Fstab._get_device_path('UUID=abc') == '/dev/disk/by-uuid/abc'
+        assert Fstab._get_device_path('UUID="abc"') == '/dev/disk/by-uuid/abc'
+        assert Fstab._get_device_path("LABEL='my var'") == '/dev/disk/by-label/my var'
+        assert Fstab._get_device_path('PARTUUID=3c-01') == '/dev/disk/by-partuuid/3c-01'
+        assert Fstab._get_device_path('PARTLABEL=var') == '/dev/disk/by-partlabel/var'
+        assert Fstab._get_device_path('/dev/vg/var') == '/dev/vg/var'
+        assert Fstab._get_device_path('server:/export') == 'server:/export'
+
     def test_get_devices(self):
         assert self.fstab.get_devices() == [
             self.fstab.fstab_entry_type(
