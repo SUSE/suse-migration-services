@@ -190,6 +190,19 @@ class MigrationConfig:
         """
         return self.config_data.get('use_cd_repos', False)
 
+    def get_repos_refresh_wait(self):
+        """
+        Return the maximum number of seconds to wait for the repositories
+
+        Before the migration starts, the repositories of the system to
+        migrate are refreshed, and the refresh is retried while it fails,
+        e.g. because the network is not fully operational yet. After this
+        many seconds the migration proceeds anyway. The default covers
+        LACP bond convergence (up to ~120s) plus one full metadata refresh.
+        The value 0 tries the refresh only once.
+        """
+        return self.config_data.get('repos_refresh_wait', 300)
+
     def is_soft_reboot_requested(self):
         return self.config_data.get('soft_reboot', False)
 

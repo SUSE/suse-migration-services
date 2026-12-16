@@ -317,6 +317,24 @@ migration is started. Every other CD/DVD repository that is still
 configured takes part in the upgrade as well, so remove or disable the
 ones left over from the original installation.
 
+Wait for the Repositories::
+Before the migration starts, the upgrade process refreshes the repositories
+of the system to be migrated. While the refresh fails, for example because
+the network connection, such as a bonded interface, is not yet fully
+operational, it is retried every 5 seconds. The wait ends at the latest after
+the configured number of seconds. An error is then logged and the migration
+continues. The default is 300 seconds.
++
+[listing]
+----
+repos_refresh_wait: 300
+----
++
+[NOTE]
+A refresh that is already running is not interrupted, so the total wait
+can exceed the configured value by the duration of one refresh. The value
+`0` refreshes once without any retry.
+
 Specify Migration Product::
 The default migration target is dependent on the origin version and the
 product. This default target can be changed via the `migration_product`

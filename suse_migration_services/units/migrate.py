@@ -18,6 +18,7 @@
 import logging
 import os
 import re
+import time
 
 # project
 from suse_migration_services.command import Command
@@ -29,6 +30,9 @@ from suse_migration_services.zypper import Zypper
 from suse_migration_services.exceptions import (
     DistMigrationZypperException,
 )
+
+# Seconds between two repository refresh attempts
+REFRESH_POLL_INTERVAL = 5
 
 
 class MigrateSystem:
@@ -67,6 +71,9 @@ class MigrateSystem:
                 solver_case = '--debug-solver'
             os.environ['ZYPP_SINGLE_RPMTRANS'] = self.is_single_rpmtrans_requested()
             os.environ['ZYPP_NO_USRMERGE_PROTECT'] = self.is_single_rpmtrans_requested()
+
+            # wait for the repositories before either migration path starts
+            self.wait_for_repos_refresh(migration_config.get_repos_refresh_wait())
 
             if migration_config.is_zypper_migration_plugin_requested():
                 zypper_call = Zypper.run(
@@ -133,6 +140,39 @@ class MigrateSystem:
             raise DistMigrationZypperException('Migration failed with: {0}'.format(issue))
         finally:
             self.duplicate_solver_test_case_data()
+
+    def wait_for_repos_refresh(self, wait_cap, sleeper=time.sleep, clock=time.monotonic):
+        """
+        Wait until all repositories refresh, for at most wait_cap seconds
+
+        Retry 'zypper ref -f' on the migration root. The cap is checked after
+        a failed attempt only, a running zypper call is not interrupted. On
+        timeout an error is logged and the migration proceeds, this method
+        never raises.
+        """
+        start = clock()
+        attempt = 0
+        while True:
+            attempt += 1
+            zypper_call = Zypper.run(
+                Zypper.global_args() + ['--root', self.root_path, 'ref', '-f'],
+                raise_on_error=False,
+            )
+            if zypper_call.success:
+                if attempt > 1:
+                    self.log.info('Repositories refreshed')
+                return
+            elapsed = clock() - start
+            if elapsed >= wait_cap:
+                message = 'Repository refresh failed after {0}s (cap {1}s), proceeding anyway'
+                self.log.error(message.format(int(elapsed), wait_cap))
+                return
+            self.log.warning(
+                'Repository refresh failed: attempt {0}, {1}s of {2}s, retrying in {3}s'.format(
+                    attempt, int(elapsed), wait_cap, REFRESH_POLL_INTERVAL
+                )
+            )
+            sleeper(REFRESH_POLL_INTERVAL)
 
     def duplicate_solver_test_case_data(self):
         """
