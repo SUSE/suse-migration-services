@@ -141,7 +141,7 @@ class MigrateSystem:
         finally:
             self.duplicate_solver_test_case_data()
 
-    def wait_for_repos_refresh(self, wait_cap, sleeper=time.sleep, clock=time.monotonic):
+    def wait_for_repos_refresh(self, wait_cap):
         """
         Wait until all repositories refresh, for at most wait_cap seconds
 
@@ -150,7 +150,10 @@ class MigrateSystem:
         timeout an error is logged and the migration proceeds, this method
         never raises.
         """
-        start = clock()
+        if wait_cap <= 0:
+            self.log.info('Repository refresh disabled (repos_refresh_wait is 0)')
+            return
+        start = time.monotonic()
         attempt = 0
         while True:
             attempt += 1
@@ -162,7 +165,7 @@ class MigrateSystem:
                 if attempt > 1:
                     self.log.info('Repositories refreshed')
                 return
-            elapsed = clock() - start
+            elapsed = time.monotonic() - start
             if elapsed >= wait_cap:
                 message = 'Repository refresh failed after {0}s (cap {1}s), proceeding anyway'
                 self.log.error(message.format(int(elapsed), wait_cap))
@@ -172,7 +175,7 @@ class MigrateSystem:
                     attempt, int(elapsed), wait_cap, REFRESH_POLL_INTERVAL
                 )
             )
-            sleeper(REFRESH_POLL_INTERVAL)
+            time.sleep(REFRESH_POLL_INTERVAL)
 
     def duplicate_solver_test_case_data(self):
         """

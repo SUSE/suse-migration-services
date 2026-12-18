@@ -542,104 +542,109 @@ class TestWaitForReposRefresh(object):
     def inject_fixtures(self, caplog):
         self._caplog = caplog
 
+    @patch('suse_migration_services.units.migrate.time')
     @patch('suse_migration_services.zypper.Zypper.global_args')
     @patch('suse_migration_services.zypper.Zypper.run')
     def test_wait_for_repos_refresh_first_attempt_succeeds(
-        self, mock_Zypper_run, mock_Zypper_global_args
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
     ):
         mock_Zypper_global_args.return_value = ['--non-interactive']
         mock_Zypper_run.return_value = ZypperCall(
             ['ref', '-f'], 'zypper ref -f', Mock(returncode=0, output='')
         )
-        sleeper = Mock()
+        mock_time.monotonic.side_effect = [0.0]
         with patch('suse_migration_services.logger.Logger.setup'):
             system = MigrateSystem()
         with self._caplog.at_level(logging.INFO):
-            system.wait_for_repos_refresh(300, sleeper=sleeper, clock=Mock(side_effect=[0.0]))
+            system.wait_for_repos_refresh(300)
         mock_Zypper_run.assert_called_once_with(
             ['--non-interactive', '--root', '/system-root', 'ref', '-f'],
             raise_on_error=False,
         )
-        sleeper.assert_not_called()
+        mock_time.sleep.assert_not_called()
         assert self._caplog.records == []
 
+    @patch('suse_migration_services.units.migrate.time')
     @patch('suse_migration_services.zypper.Zypper.global_args')
     @patch('suse_migration_services.zypper.Zypper.run')
     def test_wait_for_repos_refresh_retries_until_success(
-        self, mock_Zypper_run, mock_Zypper_global_args
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
     ):
         mock_Zypper_global_args.return_value = ['--non-interactive']
         mock_Zypper_run.side_effect = [
             ZypperCall(['ref', '-f'], 'zypper ref -f', Mock(returncode=1, output='')),
             ZypperCall(['ref', '-f'], 'zypper ref -f', Mock(returncode=0, output='')),
         ]
-        sleeper = Mock()
+        mock_time.monotonic.side_effect = [0.0, 4.0]
         with patch('suse_migration_services.logger.Logger.setup'):
             system = MigrateSystem()
         with self._caplog.at_level(logging.INFO):
-            system.wait_for_repos_refresh(300, sleeper=sleeper, clock=Mock(side_effect=[0.0, 4.0]))
+            system.wait_for_repos_refresh(300)
         assert mock_Zypper_run.call_count == 2
-        sleeper.assert_called_once_with(5)
+        mock_time.sleep.assert_called_once_with(5)
         assert [record.levelname for record in self._caplog.records] == ['WARNING', 'INFO']
         assert 'attempt 1, 4s of 300s, retrying in 5s' in self._caplog.text
         assert 'Repositories refreshed' in self._caplog.text
 
+    @patch('suse_migration_services.units.migrate.time')
     @patch('suse_migration_services.zypper.Zypper.global_args')
     @patch('suse_migration_services.zypper.Zypper.run')
-    def test_wait_for_repos_refresh_gives_up_at_cap(self, mock_Zypper_run, mock_Zypper_global_args):
+    def test_wait_for_repos_refresh_gives_up_at_cap(
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
+    ):
         mock_Zypper_global_args.return_value = ['--non-interactive']
         mock_Zypper_run.return_value = ZypperCall(
             ['ref', '-f'], 'zypper ref -f', Mock(returncode=1, output='')
         )
-        sleeper = Mock()
         with patch('suse_migration_services.logger.Logger.setup'):
             system = MigrateSystem()
         # start at 0s and then 5s, 10s, ... 300s
-        clock = Mock(side_effect=[0.0] + [5.0 * tick for tick in range(1, 61)])
+        mock_time.monotonic.side_effect = [0.0] + [5.0 * tick for tick in range(1, 61)]
         with self._caplog.at_level(logging.INFO):
-            system.wait_for_repos_refresh(300, sleeper=sleeper, clock=clock)
+            system.wait_for_repos_refresh(300)
         # one attempt at 0s plus one per elapsed 5s step up to the cap
         assert mock_Zypper_run.call_count == 60
         # no sleep after the attempt that reached the cap
-        assert sleeper.call_count == 59
-        sleeper.assert_called_with(5)
+        assert mock_time.sleep.call_count == 59
+        mock_time.sleep.assert_called_with(5)
         levels = [record.levelname for record in self._caplog.records]
         assert levels.count('ERROR') == 1
         assert 'after 300s (cap 300s), proceeding anyway' in self._caplog.text
 
+    @patch('suse_migration_services.units.migrate.time')
     @patch('suse_migration_services.zypper.Zypper.global_args')
     @patch('suse_migration_services.zypper.Zypper.run')
     def test_wait_for_repos_refresh_accepts_returncode_above_100(
-        self, mock_Zypper_run, mock_Zypper_global_args
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
     ):
         mock_Zypper_global_args.return_value = ['--non-interactive']
         mock_Zypper_run.return_value = ZypperCall(
             ['ref', '-f'], 'zypper ref -f', Mock(returncode=102, output='')
         )
         assert mock_Zypper_run.return_value.success is True
-        sleeper = Mock()
+        mock_time.monotonic.side_effect = [0.0]
         with patch('suse_migration_services.logger.Logger.setup'):
             system = MigrateSystem()
         with self._caplog.at_level(logging.INFO):
-            system.wait_for_repos_refresh(300, sleeper=sleeper, clock=Mock(side_effect=[0.0]))
+            system.wait_for_repos_refresh(300)
         mock_Zypper_run.assert_called_once()
-        sleeper.assert_not_called()
+        mock_time.sleep.assert_not_called()
         assert self._caplog.records == []
 
+    @patch('suse_migration_services.units.migrate.time')
     @patch('suse_migration_services.zypper.Zypper.global_args')
     @patch('suse_migration_services.zypper.Zypper.run')
-    def test_wait_for_repos_refresh_zero_cap_tries_once(
-        self, mock_Zypper_run, mock_Zypper_global_args
+    def test_wait_for_repos_refresh_zero_cap_is_skipped(
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
     ):
         mock_Zypper_global_args.return_value = ['--non-interactive']
         mock_Zypper_run.return_value = ZypperCall(
             ['ref', '-f'], 'zypper ref -f', Mock(returncode=1, output='')
         )
-        sleeper = Mock()
         with patch('suse_migration_services.logger.Logger.setup'):
             system = MigrateSystem()
         with self._caplog.at_level(logging.INFO):
-            system.wait_for_repos_refresh(0, sleeper=sleeper, clock=Mock(side_effect=[0.0, 0.0]))
-        mock_Zypper_run.assert_called_once()
-        sleeper.assert_not_called()
-        assert 'after 0s (cap 0s), proceeding anyway' in self._caplog.text
+            system.wait_for_repos_refresh(0)
+        mock_Zypper_run.assert_not_called()
+        mock_time.sleep.assert_not_called()
+        assert 'Repository refresh disabled (repos_refresh_wait is 0)' in self._caplog.text
