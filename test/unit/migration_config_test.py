@@ -157,6 +157,28 @@ class TestMigrationConfig(object):
         self.config.config_data['use_cd_repos'] = True
         assert self.config.are_cd_repos_requested() is True
 
+    def test_get_repos_refresh_wait(self):
+        assert self.config.get_repos_refresh_wait() == 300
+        self.config.config_data['repos_refresh_wait'] = 60
+        assert self.config.get_repos_refresh_wait() == 60
+
+    @patch.object(Defaults, 'get_migration_config_dir')
+    @patch.object(Defaults, 'get_migration_config_file')
+    @patch.object(Defaults, 'get_system_migration_custom_config_file')
+    def test_repos_refresh_wait_violates_schema(
+        self,
+        mock_get_system_migration_config_custom_file,
+        mock_get_migration_config_file,
+        mock_get_migration_config_dir,
+    ):
+        mock_get_migration_config_dir.return_value = '/nonexistent'
+        mock_get_migration_config_file.return_value = (
+            '../data/migration-config-repos-refresh-wait-negative.yml'
+        )
+        mock_get_system_migration_config_custom_file.return_value = '/nonexistent'
+        with raises(DistMigrationConfigDataException):
+            MigrationConfig()
+
     def test_is_debug_requested(self):
         assert self.config.is_debug_requested() is False
 

@@ -1,3 +1,4 @@
+import os
 from unittest.mock import patch, call, Mock
 from pytest import raises
 
@@ -352,9 +353,16 @@ class TestSetupHostNetwork:
     @patch('suse_migration_services.command.Command.run')
     @patch('suse_migration_services.units.setup_host_network.MigrationConfig')
     @patch('os.path.exists')
+    @patch('glob.glob')
     def test_wicked2nm_migrate_failure(
-        self, mock_os_path_exists, mock_MigrationConfig, mock_Command_run, mock_logger_setup
+        self,
+        mock_glob,
+        mock_os_path_exists,
+        mock_MigrationConfig,
+        mock_Command_run,
+        mock_logger_setup,
     ):
+        mock_glob.return_value = []
         mock_os_path_exists.return_value = True
         migration_config = Mock()
         migration_config.get_network_info.return_value = False
@@ -383,6 +391,67 @@ class TestSetupHostNetwork:
             )
             in mock_Command_run.call_args_list
         )
+
+    @patch('suse_migration_services.command.Command.run')
+    @patch('os.path.exists')
+    @patch('glob.glob')
+    def test_log_network_details_with_bond_interfaces(
+        self, mock_glob, mock_os_path_exists, mock_Command_run
+    ):
+        mock_glob.return_value = ['/proc/net/bonding/bond1', '/proc/net/bonding/bond0']
+        mock_os_path_exists.return_value = True
+        mock_Command_run.return_value = Mock(output='bond details')
+        self.host_network.log = Mock()
+
+        self.host_network.log_network_details()
+
+        mock_glob.assert_called_once_with('/proc/net/bonding/*')
+        mock_os_path_exists.assert_called_once_with('/proc/net/bonding')
+        mock_Command_run.assert_any_call(['cat', '/proc/net/bonding/bond0'], raise_on_error=False)
+        mock_Command_run.assert_any_call(['cat', '/proc/net/bonding/bond1'], raise_on_error=False)
+        self.host_network.log.info.assert_any_call('Network Bonding:')
+        for bond in ('bond0', 'bond1'):
+            self.host_network.log.info.assert_any_call(
+                '--- /proc/net/bonding/{0} ---{1}bond details'.format(bond, os.linesep)
+            )
+
+    @patch('suse_migration_services.command.Command.run')
+    @patch('os.path.exists')
+    @patch('glob.glob')
+    def test_log_network_details_no_bond_interfaces(
+        self, mock_glob, mock_os_path_exists, mock_Command_run
+    ):
+        mock_glob.return_value = []
+        mock_os_path_exists.return_value = True
+        mock_Command_run.return_value = Mock(output='')
+        self.host_network.log = Mock()
+
+        self.host_network.log_network_details()
+
+        mock_glob.assert_called_once_with('/proc/net/bonding/*')
+        for command_call in mock_Command_run.call_args_list:
+            assert not any('/proc/net/bonding' in arg for arg in command_call[0][0])
+        for log_call in self.host_network.log.info.call_args_list:
+            assert 'Network Bonding' not in log_call[0][0]
+
+    @patch('suse_migration_services.command.Command.run')
+    @patch('os.path.exists')
+    @patch('glob.glob')
+    def test_log_network_details_no_bonding_dir(
+        self, mock_glob, mock_os_path_exists, mock_Command_run
+    ):
+        mock_os_path_exists.return_value = False
+        mock_Command_run.return_value = Mock(output='')
+        self.host_network.log = Mock()
+
+        self.host_network.log_network_details()
+
+        mock_os_path_exists.assert_called_once_with('/proc/net/bonding')
+        assert not mock_glob.called
+        for command_call in mock_Command_run.call_args_list:
+            assert not any('/proc/net/bonding' in arg for arg in command_call[0][0])
+        for log_call in self.host_network.log.info.call_args_list:
+            assert 'Network Bonding' not in log_call[0][0]
 
     @patch('suse_migration_services.units.setup_host_network.SetupHostNetwork')
     def test_main(self, mock_SetupHostNetwork):

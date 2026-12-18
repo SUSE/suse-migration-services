@@ -1,11 +1,13 @@
 import io
+import logging
 from unittest.mock import patch, Mock, MagicMock, call
-from pytest import raises
+from pytest import fixture, raises
 
 from suse_migration_services.units.migrate import MigrateSystem, main
 from suse_migration_services.defaults import Defaults
 from suse_migration_services.migration_config import MigrationConfig
 from suse_migration_services.exceptions import DistMigrationZypperException
+from suse_migration_services.zypper import ZypperCall
 
 
 class TestMigration(object):
@@ -26,6 +28,7 @@ class TestMigration(object):
     def setup_method(self, cls, mock_get_migration_config_file):
         self.setup()
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -42,6 +45,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         migration_config = Mock()
         migration_config.get_migration_product.return_value = 'product'
@@ -69,6 +73,7 @@ class TestMigration(object):
                 call('1\n'),
             ]
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -85,6 +90,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         mock_is_single_rpmtrans_requested.return_value = '0'
         self.migration_config.is_zypper_migration_plugin_requested = Mock(return_value=True)
@@ -97,6 +103,7 @@ class TestMigration(object):
             with raises(DistMigrationZypperException):
                 main()
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -113,6 +120,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         migration_config = Mock()
         migration_config.is_zypper_migration_plugin_requested.return_value = False
@@ -126,6 +134,7 @@ class TestMigration(object):
             with raises(DistMigrationZypperException):
                 main()
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -142,6 +151,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         mock_MigrationConfig.return_value = self.migration_config
         mock_get_system_root_path.return_value = 'SLES/15/x86_64'
@@ -174,6 +184,7 @@ class TestMigration(object):
             ]
         )
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -190,6 +201,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         mock_MigrationConfig.return_value = self.migration_config_verbose
         mock_get_system_root_path.return_value = 'SLES/15/x86_64'
@@ -217,6 +229,7 @@ class TestMigration(object):
             ]
         )
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -233,6 +246,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         mock_MigrationConfig.return_value = self.migration_config_solver_case
         mock_get_system_root_path.return_value = 'SLES/15/x86_64'
@@ -260,6 +274,7 @@ class TestMigration(object):
             ]
         )
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -276,6 +291,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         migration_config = Mock()
         migration_config.get_migration_product.return_value = 'SLES/15/x86_64'
@@ -318,6 +334,7 @@ class TestMigration(object):
             ]
         )
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -334,6 +351,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         mock_zypper_MigrationConfig.return_value.are_cd_repos_requested.return_value = False
         mock_MigrationConfig.return_value = self.migration_config_dup
@@ -361,6 +379,7 @@ class TestMigration(object):
         )
         zypper_call.raise_if_failed.assert_called_once()
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -377,6 +396,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         mock_zypper_MigrationConfig.return_value.are_cd_repos_requested.return_value = True
         mock_MigrationConfig.return_value = self.migration_config_dup
@@ -403,6 +423,7 @@ class TestMigration(object):
         )
         zypper_call.raise_if_failed.assert_called_once()
 
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
     @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
     @patch('suse_migration_services.logger.Logger.setup')
     @patch('suse_migration_services.zypper.Zypper.run')
@@ -423,6 +444,7 @@ class TestMigration(object):
         mock_Zypper_run,
         mock_logger_setup,
         mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
     ):
         mock_os_path_isdir.return_value = True
         mock_MigrationConfig.return_value = self.migration_config_dup
@@ -477,3 +499,152 @@ class TestMigration(object):
         # Test case 6: migration.single_rpmtrans with unexpected value
         mock_open.return_value.__enter__.return_value.read.return_value = 'BOOT_IMAGE=/boot/vmlinuz-5.3.18-150300.59.87-default migration.single_rpmtrans=unexpected'
         assert system.is_single_rpmtrans_requested() == '0'
+
+    @patch.object(MigrateSystem, 'wait_for_repos_refresh')
+    @patch('suse_migration_services.units.migrate.MigrateSystem.is_single_rpmtrans_requested')
+    @patch('suse_migration_services.logger.Logger.setup')
+    @patch('suse_migration_services.zypper.Zypper.run')
+    @patch('suse_migration_services.defaults.Defaults.update_env')
+    @patch('suse_migration_services.zypper.MigrationConfig')
+    @patch('suse_migration_services.units.migrate.MigrationConfig')
+    def test_perform_waits_for_repos_refresh_before_migration(
+        self,
+        mock_MigrationConfig,
+        mock_zypper_MigrationConfig,
+        mock_update_env,
+        mock_Zypper_run,
+        mock_logger_setup,
+        mock_is_single_rpmtrans_requested,
+        mock_wait_for_repos_refresh,
+    ):
+        call_order = []
+        mock_zypper_MigrationConfig.return_value.are_cd_repos_requested.return_value = False
+        mock_MigrationConfig.return_value = self.migration_config_dup
+        mock_is_single_rpmtrans_requested.return_value = '0'
+
+        def fake_wait_for_repos_refresh(*args):
+            call_order.append('refresh')
+
+        def fake_zypper_run(*args, **kwargs):
+            call_order.append('migration')
+            return Mock()
+
+        mock_wait_for_repos_refresh.side_effect = fake_wait_for_repos_refresh
+        mock_Zypper_run.side_effect = fake_zypper_run
+        with patch('builtins.open', create=True):
+            main()
+        assert call_order == ['refresh', 'migration']
+        mock_wait_for_repos_refresh.assert_called_once_with(300)
+
+
+class TestWaitForReposRefresh(object):
+    @fixture(autouse=True)
+    def inject_fixtures(self, caplog):
+        self._caplog = caplog
+
+    @patch('suse_migration_services.units.migrate.time')
+    @patch('suse_migration_services.zypper.Zypper.global_args')
+    @patch('suse_migration_services.zypper.Zypper.run')
+    def test_wait_for_repos_refresh_first_attempt_succeeds(
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
+    ):
+        mock_Zypper_global_args.return_value = ['--non-interactive']
+        mock_Zypper_run.return_value = ZypperCall(
+            ['ref', '-f'], 'zypper ref -f', Mock(returncode=0, output='')
+        )
+        mock_time.monotonic.side_effect = [0.0]
+        with patch('suse_migration_services.logger.Logger.setup'):
+            system = MigrateSystem()
+        with self._caplog.at_level(logging.INFO):
+            system.wait_for_repos_refresh(300)
+        mock_Zypper_run.assert_called_once_with(
+            ['--non-interactive', '--root', '/system-root', 'ref', '-f'],
+            raise_on_error=False,
+        )
+        mock_time.sleep.assert_not_called()
+        assert self._caplog.records == []
+
+    @patch('suse_migration_services.units.migrate.time')
+    @patch('suse_migration_services.zypper.Zypper.global_args')
+    @patch('suse_migration_services.zypper.Zypper.run')
+    def test_wait_for_repos_refresh_retries_until_success(
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
+    ):
+        mock_Zypper_global_args.return_value = ['--non-interactive']
+        mock_Zypper_run.side_effect = [
+            ZypperCall(['ref', '-f'], 'zypper ref -f', Mock(returncode=1, output='')),
+            ZypperCall(['ref', '-f'], 'zypper ref -f', Mock(returncode=0, output='')),
+        ]
+        mock_time.monotonic.side_effect = [0.0, 4.0]
+        with patch('suse_migration_services.logger.Logger.setup'):
+            system = MigrateSystem()
+        with self._caplog.at_level(logging.INFO):
+            system.wait_for_repos_refresh(300)
+        assert mock_Zypper_run.call_count == 2
+        mock_time.sleep.assert_called_once_with(5)
+        assert [record.levelname for record in self._caplog.records] == ['WARNING', 'INFO']
+        assert 'attempt 1, 4s of 300s, retrying in 5s' in self._caplog.text
+        assert 'Repositories refreshed' in self._caplog.text
+
+    @patch('suse_migration_services.units.migrate.time')
+    @patch('suse_migration_services.zypper.Zypper.global_args')
+    @patch('suse_migration_services.zypper.Zypper.run')
+    def test_wait_for_repos_refresh_gives_up_at_cap(
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
+    ):
+        mock_Zypper_global_args.return_value = ['--non-interactive']
+        mock_Zypper_run.return_value = ZypperCall(
+            ['ref', '-f'], 'zypper ref -f', Mock(returncode=1, output='')
+        )
+        with patch('suse_migration_services.logger.Logger.setup'):
+            system = MigrateSystem()
+        # start at 0s and then 5s, 10s, ... 300s
+        mock_time.monotonic.side_effect = [0.0] + [5.0 * tick for tick in range(1, 61)]
+        with self._caplog.at_level(logging.INFO):
+            system.wait_for_repos_refresh(300)
+        # one attempt at 0s plus one per elapsed 5s step up to the cap
+        assert mock_Zypper_run.call_count == 60
+        # no sleep after the attempt that reached the cap
+        assert mock_time.sleep.call_count == 59
+        mock_time.sleep.assert_called_with(5)
+        levels = [record.levelname for record in self._caplog.records]
+        assert levels.count('ERROR') == 1
+        assert 'after 300s (cap 300s), proceeding anyway' in self._caplog.text
+
+    @patch('suse_migration_services.units.migrate.time')
+    @patch('suse_migration_services.zypper.Zypper.global_args')
+    @patch('suse_migration_services.zypper.Zypper.run')
+    def test_wait_for_repos_refresh_accepts_returncode_above_100(
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
+    ):
+        mock_Zypper_global_args.return_value = ['--non-interactive']
+        mock_Zypper_run.return_value = ZypperCall(
+            ['ref', '-f'], 'zypper ref -f', Mock(returncode=102, output='')
+        )
+        assert mock_Zypper_run.return_value.success is True
+        mock_time.monotonic.side_effect = [0.0]
+        with patch('suse_migration_services.logger.Logger.setup'):
+            system = MigrateSystem()
+        with self._caplog.at_level(logging.INFO):
+            system.wait_for_repos_refresh(300)
+        mock_Zypper_run.assert_called_once()
+        mock_time.sleep.assert_not_called()
+        assert self._caplog.records == []
+
+    @patch('suse_migration_services.units.migrate.time')
+    @patch('suse_migration_services.zypper.Zypper.global_args')
+    @patch('suse_migration_services.zypper.Zypper.run')
+    def test_wait_for_repos_refresh_zero_cap_is_skipped(
+        self, mock_Zypper_run, mock_Zypper_global_args, mock_time
+    ):
+        mock_Zypper_global_args.return_value = ['--non-interactive']
+        mock_Zypper_run.return_value = ZypperCall(
+            ['ref', '-f'], 'zypper ref -f', Mock(returncode=1, output='')
+        )
+        with patch('suse_migration_services.logger.Logger.setup'):
+            system = MigrateSystem()
+        with self._caplog.at_level(logging.INFO):
+            system.wait_for_repos_refresh(0)
+        mock_Zypper_run.assert_not_called()
+        mock_time.sleep.assert_not_called()
+        assert 'Repository refresh disabled (repos_refresh_wait is 0)' in self._caplog.text

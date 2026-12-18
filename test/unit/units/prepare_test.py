@@ -170,7 +170,6 @@ class TestSetupPrepare:
                 call(['ip', 'a'], raise_on_error=False),
                 call(['ip', 'r'], raise_on_error=False),
                 call(['cat', '/etc/resolv.conf'], raise_on_error=False),
-                call(['cat', '/proc/net/bonding/bond*'], raise_on_error=False),
                 call(['umount', '/system-root/sys'], raise_on_error=False),
                 call(['umount', '/system-root/proc'], raise_on_error=False),
                 call(['umount', '/system-root/dev'], raise_on_error=False),
@@ -286,7 +285,6 @@ class TestSetupPrepare:
             call(['ip', 'a'], raise_on_error=False),
             call(['ip', 'r'], raise_on_error=False),
             call(['cat', '/etc/resolv.conf'], raise_on_error=False),
-            call(['cat', '/proc/net/bonding/bond*'], raise_on_error=False),
             call(['mount', '--bind', '/system-root/etc/zypp', '/etc/zypp']),
             call(
                 [
@@ -320,7 +318,6 @@ class TestSetupPrepare:
             call('/system-root/usr/lib/zypp/plugins/services', '/usr/lib/zypp/plugins/services'),
         ]
         fstab.export.assert_called_once_with('/etc/system-root.fstab')
-        mock_Command_run.assert_any_call(['cat', '/proc/net/bonding/bond*'], raise_on_error=False)
 
     @patch('suse_migration_services.units.prepare.PrepareMigration.update_regionsrv_setup')
     @patch('suse_migration_services.logger.Logger.setup')
