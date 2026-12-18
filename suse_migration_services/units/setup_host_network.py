@@ -157,18 +157,14 @@ class SetupHostNetwork:
                 os.linesep, Command.run(['cat', '/etc/resolv.conf'], raise_on_error=False).output
             )
         )
-        bonding_paths = '/proc/net/bonding/bond*'
+        bonding_paths = '/proc/net/bonding/*'
         if os.path.exists(os.path.dirname(bonding_paths)):
             bond_files = sorted(glob.glob(bonding_paths))
             if bond_files:
-                self.log.info(
-                    'Network Bonding {0}{1}'.format(
-                        os.linesep,
-                        Command.run(['cat'] + bond_files, raise_on_error=False).output
-                    )
-                )
-            else:
-                self.log.info('Network Bonding: no bond interfaces found')
+                self.log.info('Network Bonding:')
+                for bond_file in bond_files:
+                    output = Command.run(['cat', bond_file], raise_on_error=False).output
+                    self.log.info('--- {0} ---{1}{2}'.format(bond_file, os.linesep, output))
 
     def wicked2nm_migrate(self, activate_connections=True):
         """

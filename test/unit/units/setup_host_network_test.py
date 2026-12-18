@@ -405,15 +405,15 @@ class TestSetupHostNetwork:
 
         self.host_network.log_network_details()
 
-        mock_glob.assert_called_once_with('/proc/net/bonding/bond*')
+        mock_glob.assert_called_once_with('/proc/net/bonding/*')
         mock_os_path_exists.assert_called_once_with('/proc/net/bonding')
-        mock_Command_run.assert_any_call(
-            ['cat', '/proc/net/bonding/bond0', '/proc/net/bonding/bond1'],
-            raise_on_error=False,
-        )
-        self.host_network.log.info.assert_any_call(
-            'Network Bonding {0}{1}'.format(os.linesep, 'bond details')
-        )
+        mock_Command_run.assert_any_call(['cat', '/proc/net/bonding/bond0'], raise_on_error=False)
+        mock_Command_run.assert_any_call(['cat', '/proc/net/bonding/bond1'], raise_on_error=False)
+        self.host_network.log.info.assert_any_call('Network Bonding:')
+        for bond in ('bond0', 'bond1'):
+            self.host_network.log.info.assert_any_call(
+                '--- /proc/net/bonding/{0} ---{1}bond details'.format(bond, os.linesep)
+            )
 
     @patch('suse_migration_services.command.Command.run')
     @patch('os.path.exists')
@@ -428,10 +428,11 @@ class TestSetupHostNetwork:
 
         self.host_network.log_network_details()
 
-        mock_glob.assert_called_once_with('/proc/net/bonding/bond*')
+        mock_glob.assert_called_once_with('/proc/net/bonding/*')
         for command_call in mock_Command_run.call_args_list:
             assert not any('/proc/net/bonding' in arg for arg in command_call[0][0])
-        self.host_network.log.info.assert_any_call('Network Bonding: no bond interfaces found')
+        for log_call in self.host_network.log.info.call_args_list:
+            assert 'Network Bonding' not in log_call[0][0]
 
     @patch('suse_migration_services.command.Command.run')
     @patch('os.path.exists')
